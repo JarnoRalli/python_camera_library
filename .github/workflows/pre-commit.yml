@@ -11,15 +11,15 @@ jobs:
   pre-commit:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
-    - uses: actions/setup-python@v4
-      with:
-        python-version: '3.9'
-    - name: install pre-commit
-      run: |
-        pip install --upgrade pip
-        pip install pre-commit jupyter
-        pre-commit install
-    - name: run pre-commit hooks
-      run: |
-        pre-commit run --color=always --all-files
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: install pre-commit
+        run: |
+          pip install --upgrade pip
+          pip install pre-commit jupyter
+          pre-commit install
+      - name: run pre-commit hooks
+        run: |
+          pre-commit run --color=always --all-files

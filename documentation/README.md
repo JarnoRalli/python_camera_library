@@ -10,4 +10,6 @@ This folder contains documentation, Jupyter notebooks and other examples.
   * This Jupyter notebook describes typical fisheye camera models.
 * [camera_pose_to_homography.ipynb](./camera_pose_to_homography.ipynb)
   * This Jupyter notebook describes homography between a plane defined in a world coordinate frame and a camera.
+* [visualize_coordinate_systems.ipynb](./visualize_coordinate_systems.ipynb)
+  * This Jupyter notebook shows how to visualize coordinate systems.
 
