@@ -4,7 +4,7 @@ channels:
     - open3d-admin
     - anaconda
 dependencies:
-    - python==3.10
+    - python==3.13
     - numpy
     - matplotlib
     - pip
@@ -16,4 +16,5 @@ dependencies:
         - build
         - pytest
         - jupyter
+        - ipympl
 
