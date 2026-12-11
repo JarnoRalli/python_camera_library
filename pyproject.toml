@@ -1,0 +1,111 @@
+[build-system]
+requires = ["setuptools>=61.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "python_camera_library"
+version = "1.0.0"
+description = "Camera library for different types of cameras (rectilinear, fisheye, omnidirectional, homography, stereo)"
+readme = "README.md"
+authors = [
+    { name = "Jarno Ralli", email = "jarno@ralli.fi" }
+]
+license = "BSD-3-Clause"
+classifiers = [
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+requires-python = ">=3.13"
+dependencies = [
+    "numpy>=2.1.0",
+    "pykitti>=0.3.1",
+    "open3d>=0.19.0",
+    "opencv-python-headless>=4.11.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+    "mypy>=1.0.0",
+    "ruff>=0.8.0",
+    "numpydoc>=1.7.0",
+    "pre-commit>=3.5.0",
+]
+
+[tool.ruff]
+line-length = 150
+target-version = "py313"
+src = ["src", "tests"]
+exclude = ["examples"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "D",    # pydocstyle (NumPy docstring conventions)
+    "ANN",  # flake8-annotations (enforces type hints & blocks Any via ANN401)
+    "NPY",  # NumPy-specific lint rules
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+]
+ignore = [
+    "D104", # Missing docstring in public package (__init__.py)
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = [
+    "D",      # Relax docstring rules in unit tests
+    "ANN401", # Allow Any in test fixtures/mocks if needed
+]
+
+[tool.mypy]
+python_version = "3.13"
+files = ["src/python_camera_library", "tests"]
+mypy_path = "src"
+explicit_package_bases = true
+exclude = ["examples/"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_any_generics = true
+check_untyped_defs = true
+warn_return_any = true
+warn_unused_ignores = true
+strict_equality = true
+
+[[tool.mypy.overrides]]
+module = ["pykitti.*", "open3d.*", "cv2.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+
+[tool.numpydoc_validation]
+checks = [
+    "GL01", "GL02", "GL03", "GL05", "GL06", "GL07", "GL08", "GL09", "GL10",
+    "SS01", "SS02", "SS03", "SS04", "SS05", "SS06",
+    "PR01", "PR02", "PR03", "PR04", "PR05", "PR06", "PR07", "PR08", "PR09", "PR10",
+    "RT01", "RT02", "RT03", "RT04", "RT05",
+    "YD01",
+]
+exclude = [
+    '\.__init__$',
+    '\._.*',
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

@@ -1,3 +1,5 @@
+"""Homography calculation and transformation functions."""
+
 __author__ = "Jarno Ralli"
 __copyright__ = "Copyright, 2021, Jarno Ralli"
 __license__ = "3-Clause BSD License"
@@ -12,27 +14,27 @@ __status__ = "Development"
 # OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+
 import numpy as np
-from typing import Tuple
+from numpy.typing import NDArray
 
 
-def dlt_homography(x: np.ndarray, xp: np.ndarray) -> np.ndarray:
+def dlt_homography(x: NDArray[np.float64], xp: NDArray[np.float64]) -> NDArray[np.float64]:
     """
-    Calculates a 3x3 homography matrix H, such that xp = Hx. Uses DLT, direct linear transformation, for calculating the solution.
+    Calculate a 3x3 homography matrix H, such that xp = Hx. Uses DLT, direct linear transformation, for calculating the solution.
 
     Parameters
     ----------
-    x : numpy.array, shape (3, nr_points)
+    x : NDArray, shape (3, nr_points)
             2D points in homogeneous format
-    xp : numpy.array, shape (3, nr_points)
+    xp : NDArray, shape (3, nr_points)
             2D points in homogeneous format
 
     Returns
     -------
-    H : numpy.array
+    H : NDArray
         A 3x3 homography matrix that satisfies xp = Hx
     """
-
     if x.shape[0] != 3 or xp.shape[0] != 3:
         raise Exception("both x and xp must be in homogeneous coordinates")
 
@@ -79,26 +81,49 @@ def dlt_homography(x: np.ndarray, xp: np.ndarray) -> np.ndarray:
 
     x_n = T @ x
     xp_n = Tp @ xp
-    A = np.empty([0, 9])
 
-    # This is not Pythonic at all and needs to be re-written
-    for i in range(nr_points):
-        x = x_n[0, i]
-        y = x_n[1, i]
-        w = x_n[2, i]
-        xp = xp_n[0, i]
-        yp = xp_n[1, i]
-        wp = xp_n[2, i]
+    # Vectorized construction of matrix A (size 2*nr_points x 9)
+    x_coords = x_n[0, :]
+    y_coords = x_n[1, :]
+    w_coords = x_n[2, :]
+    xp_coords = xp_n[0, :]
+    yp_coords = xp_n[1, :]
+    wp_coords = xp_n[2, :]
 
-        A = np.vstack(
-            (
-                A,
-                [
-                    [0, 0, 0, -wp * x, -wp * y, -wp * w, yp * xp, yp * y, yp * w],
-                    [wp * x, wp * y, wp * w, 0, 0, 0, -xp * xp, -xp * y, -xp * w],
-                ],
-            )
-        )
+    zeros = np.zeros_like(x_coords)
+
+    row1 = np.stack(
+        (
+            zeros,
+            zeros,
+            zeros,
+            -wp_coords * x_coords,
+            -wp_coords * y_coords,
+            -wp_coords * w_coords,
+            yp_coords * xp_coords,
+            yp_coords * y_coords,
+            yp_coords * w_coords,
+        ),
+        axis=-1,
+    )
+    row2 = np.stack(
+        (
+            wp_coords * x_coords,
+            wp_coords * y_coords,
+            wp_coords * w_coords,
+            zeros,
+            zeros,
+            zeros,
+            -xp_coords * xp_coords,
+            -xp_coords * y_coords,
+            -xp_coords * w_coords,
+        ),
+        axis=-1,
+    )
+
+    A = np.empty((2 * nr_points, 9), dtype=x_coords.dtype)
+    A[0::2] = row1
+    A[1::2] = row2
 
     # DLT solution to minimizing ||Ah|| with the contraint ||h|| = 1, since h=0 is
     # not of practical use
@@ -109,12 +134,10 @@ def dlt_homography(x: np.ndarray, xp: np.ndarray) -> np.ndarray:
     H = np.linalg.inv(Tp) @ H @ T
     H = H / H[-1, -1]
 
-    return H
+    return np.asarray(H, dtype=np.float64)
 
 
-def extract_transformation(
-    K: np.ndarray, H: np.ndarray
-) -> Tuple[np.ndarray, np.ndarray]:
+def extract_transformation(K: NDArray[np.float64], H: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """
     Extract rotation and translation (up to scale) from a homography matrix.
 
@@ -123,19 +146,18 @@ def extract_transformation(
 
     Parameters
     ----------
-    K : numpy.array, shape (3, 3)
+    K : NDArray, shape (3, 3)
             Camera intrinsic matrix
-    H : numpy.array, shape (3, 3)
+    H : NDArray, shape (3, 3)
             Homography matrix
 
     Returns
     -------
-    R : numpy.array
+    R : NDArray
         A 3x3 rotation matrix
-    t : numpy.array
+    t : NDArray
         3x1 translation vector, defined up to scale
     """
-
     # Multiple View Geometry in Computer Vision, page 196.
     # For a calibrated camera, the homography between a world plane at Z = 0 and the image is H = K[r1 r2 t] where ri are the columns of R.
     H_ = np.linalg.inv(K) @ H
@@ -161,9 +183,7 @@ def extract_transformation(
 
     # Rank of the rotation matrix needs to be 3, otherwise it does not span a 3D space
     if not np.linalg.matrix_rank(R) == 3:
-        raise Exception(
-            "rank of the rotation matrix is not 3, i.e. it does not span a 3D space"
-        )
+        raise Exception("rank of the rotation matrix is not 3, i.e. it does not span a 3D space")
 
     # Test for R*R' = I
     if not np.isclose(R @ np.transpose(R), np.eye(3)).all():
@@ -173,7 +193,11 @@ def extract_transformation(
 
 
 def transformation_scale(
-    K: np.ndarray, R: np.ndarray, t: np.ndarray, uv: np.ndarray, x: np.ndarray
+    K: NDArray[np.float64],
+    R: NDArray[np.float64],
+    t: NDArray[np.float64],
+    uv: NDArray[np.float64],
+    x: NDArray[np.float64],
 ) -> float:
     """
     Solves for a scale factor of a translation vector when K, R, t/|t|, uv and x are known.
@@ -183,20 +207,20 @@ def transformation_scale(
     not intersect due to numerical errors. The shortest 'line' between v1 and v2 is defined by a vector v3 = cross(v1, v2).
     Therefore, v1*s1 + v2*s2 - v3*s3 = R*X
 
-    WARNING! This is version does not give the correct solution if X = [0 0 0]',
+    WARNING! This version does not give the correct solution if X = [0 0 0]',
     since trivial solution s=[0 0 0] would be a solution.
 
     Parameters
     ----------
-    K : numpy.array, shape (3, 3)
+    K : NDArray, shape (3, 3)
             Camera intrinsic matrix
-    R : numpy.array, shape (3, 3)
+    R : NDArray, shape (3, 3)
             Rotation matrix
-    t : numpy.array, shape(3, 1)
+    t : NDArray, shape(3, 1)
             Translation vector
-    uv : numpy.array, shape(3, 1)
+    uv : NDArray, shape(3, 1)
             Point uv seen in the image plane
-    x : numpy.array, shape(3, 1)
+    x : NDArray, shape(3, 1)
             Point in the object coordinate system
 
     Return
@@ -204,11 +228,8 @@ def transformation_scale(
     scale: float
         Scale of the translation vector
     """
-
     if np.isclose(x.reshape(3, 1), np.zeros([3, 1])).all():
-        raise Exception(
-            "x = [0 0 0]' would lead to a trivial solution, where scale would be 0.0"
-        )
+        raise Exception("x = [0 0 0]' would lead to a trivial solution, where scale would be 0.0")
 
     if K.shape != (3, 3):
         raise Exception("K must be a 3x3 matrix")
@@ -235,11 +256,12 @@ def transformation_scale(
     v1 = np.linalg.inv(K) @ uv
     v2 = np.cross(v1, v3)
 
-    v1 /= np.linalg.norm(v1)
-    v2 /= np.linalg.norm(v2)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        v1 /= np.linalg.norm(v1)
+        v2 /= np.linalg.norm(v2)
 
     A = np.hstack((v1.reshape(3, 1), v2.reshape(3, 1), -v3.reshape(3, 1)))
     b = R @ x.reshape(3, 1)
     s = np.linalg.solve(A, b)
 
-    return s[-1]
+    return float(s[-1].item())

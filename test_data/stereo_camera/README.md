@@ -15,4 +15,3 @@ The data is as follows
 * Rectified primary camera parameters: `./primary_camera_rectified.json`
 * Rectified secondary camera parameters: `./secondary_camera_rectified.json`
 * Depthmap (Z-axis) in OpenEXR format: `./depthMap.exr`
-

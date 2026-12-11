@@ -1,3 +1,5 @@
+"""Utility functions for coordinate transformations and geometry."""
+
 __author__ = "Jarno Ralli"
 __copyright__ = "Copyright, 2021, Jarno Ralli"
 __license__ = "3-Clause BSD License"
@@ -13,10 +15,11 @@ __status__ = "Development"
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 import numpy as np
+from numpy.typing import NDArray
 
 
-def rotation(rot_z: float, rot_y: float, rot_x: float) -> np.ndarray:
-    """Calculate a 3D rotation, defined by a rotation along the z-, y- and z-axis
+def rotation(rot_z: float, rot_y: float, rot_x: float) -> NDArray[np.float64]:
+    """Calculate a 3D rotation, defined by a rotation along the z-, y- and z-axis.
 
     Parameters
     ----------
@@ -54,11 +57,11 @@ def rotation(rot_z: float, rot_y: float, rot_x: float) -> np.ndarray:
         ]
     )
 
-    return rz @ ry @ rx
+    return np.asarray(rz @ ry @ rx, dtype=np.float64)
 
 
-def homogenise(points: np.ndarray) -> np.ndarray:
-    """Converts non-homogeneous 2D or 3D coordinates into homogeneous coordinates.
+def homogenise(points: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Convert non-homogeneous 2D or 3D coordinates into homogeneous coordinates.
 
     For example
     [x1 x2 x3]    [x1 x2 x3]
@@ -67,19 +70,18 @@ def homogenise(points: np.ndarray) -> np.ndarray:
 
     Parameters
     ----------
-    points : np.ndarray
+    points : NDArray
         Points to be homogenized, 2xnum_points
 
     Returns
     -------
-    np.ndarray
+    NDArray
         Homogenized points, 3xnum_points
     """
-
     return np.concatenate((points, np.ones((1, points.shape[1]))), axis=0)
 
 
-def concatenateRt(R: np.array, t: np.ndarray) -> np.ndarray:
+def concatenateRt(R: NDArray[np.float64], t: NDArray[np.float64]) -> NDArray[np.float64]:
     """Concatenates a rotation matrix R and a translation vector t into a transformation matrix T.
 
     The outcome is as follows:
@@ -88,21 +90,20 @@ def concatenateRt(R: np.array, t: np.ndarray) -> np.ndarray:
 
     Parameters
     ----------
-    R : np.array
+    R : NDArray
         Rotation matrix, 3x3.
-    t : np.ndarray
+    t : NDArray
         Translation vector, 3x1.
 
     Returns
     -------
-    np.ndarray
+    NDArray
         Transformation matrix, 3x4.
     """
-
     return np.concatenate((np.hstack((R, t)), np.array([[0, 0, 0, 1]])), axis=0)
 
 
-def transform(T: np.ndarray, points: np.ndarray) -> np.ndarray:
+def transform(T: NDArray[np.float64], points: NDArray[np.float64]) -> NDArray[np.float64]:
     """Apply transformation T to 3D points.
 
     For example, if the transformation T is defined as follows:
@@ -118,14 +119,14 @@ def transform(T: np.ndarray, points: np.ndarray) -> np.ndarray:
 
     Parameters
     ----------
-    T : np.ndarray
+    T : NDArray
         Transformation matrix, 4x4
-    points : np.ndarray
+    points : NDArray
         3D points to be transformed, 3xnum_points
 
     Returns
     -------
-    np.ndarray
+    NDArray
         Transformed points, 3xnum_points
 
     Raises
@@ -133,7 +134,6 @@ def transform(T: np.ndarray, points: np.ndarray) -> np.ndarray:
     Exception
         If the transformation fails an exception is thrown
     """
-
     try:
         points = homogenise(points)
         points = np.matmul(T, points)

@@ -1,146 +1,100 @@
-# 1 Python Camera Library
+[![pre-commit](https://github.com/JarnoRalli/python_camera_library/actions/workflows/pre-commit.yml/badge.svg?event=push)](https://github.com/JarnoRalli/python_camera_library/actions/workflows/pre-commit.yml)
+[![Tests](https://github.com/JarnoRalli/python_camera_library/actions/workflows/test.yml/badge.svg?branch=main&event=push)](https://github.com/JarnoRalli/python_camera_library/actions/workflows/test.yml)
 
-[![pre-commit](https://github.com/JarnoRalli/python_camera_library/actions/workflows/pre-commit.yml/badge.svg?branch=main&event=push)](https://github.com/JarnoRalli/python_camera_library/actions/workflows/pre-commit.yml)
+# Python Camera Library
 
-This repository demonstrates how several different camera models, such as the rectilinear (pinhole), omnidirectional and the fish-eye camera models operate.
-The rectilinear camera module contains, for example, forward- and back-projection functions, the omnidirectional camera module contains functionality for
-creating look-up-table (LUT) that can be used in interpolation for converting images taken with omnidirectional camera into rectilinear images.
-Here forward projection refers to how 3D points, from the real world, are projected onto a pinhole camera, and the image plane. Similarly backward projection refers to the opposite, i.e. back projecting image points, as seen in the image plane, back to the 3D world.
+This repository demonstrates how several camera models operate, including rectilinear (pinhole), omnidirectional, and fisheye models. The rectilinear camera module provides functions such as forward- and back-projection, while the omnidirectional camera module generates lookup tables (LUTs) for interpolating and converting omnidirectional images into rectilinear ones. Here, forward projection refers to mapping 3D real-world points onto the 2D image plane through a pinhole camera model, while back-projection refers to the inverse, mapping 2D image-plane points back into 3D space.
 
-## 1.1 Installing the Library
+---
 
-You can either build and install the library or install it in editable mode. In editable mode you can make modifications to the library, and those modifications are reflected immediately in the functionality. Following
-shows how to build and install the library:
+## 1. Key Features
 
-```bash
-python -m build .
-pip install ./dist/python_camera_library-1.0.0-py3-none-any.whl
-```
+- **Rectilinear Camera**: Forward/backward projections, depth maps to 3D point clouds.
+- **Fisheye Cameras**: Equidistant and equisolid models and mappings.
+- **Omnidirectional Camera**: Omnidirectional to perspective look-up-table generation and remapping.
+- **Homography**: DLT (Direct Linear Transformation) homography calculation, rotation/translation extraction, and scale estimation.
+- **Stereo & KITTI Integration**: Utilities for working with stereo depth maps and KITTI dataset coordinate transformations.
 
-Following shows how to install the library in editable mode:
+---
 
-```bash
-pip install --editable .
-```
+## 2. Directories
 
-## 1.2 Directories
-* [conda_environments](./conda_environments/README.md)
-  * Contains a YAML file for generating a Conda environment that can be used to execute the examples
+* [conda](./conda/README.md)
+  * This directory contains a YAML file for generating a Conda environment that can be used to execute the examples.
 * [documentation](./documentation/README.md)
-  * Contains Jupyter notebooks and other documentation
-* [python_camera_library](./python_camera_library)
-  * Contains the actual camera library
+  * This directory contains explanations and documentation related to different camera models.
+* [examples](./examples/README.md)
+  * This directory contains sample code.
 * [test_data](./test_data/README.md)
-  * Contains test data used in the examples. You need to pull the data with `git lfs pull`
+  * This directory contains test data used in the examples.
 * [tests](./tests)
-  * Contains tests for the modules
+  * This directory contains tests for the Python library.
+* [src](./src)
+  * This directory contains the camera library code.
 
-## 1.3 Modules
-* [Rectilinear camera](./python_camera_library/rectilinear_camera.py)
-  * Rectilinear (pinhole) camera module
-* [Omnidirectional camera](./python_camera_library/omnidirectional_camera.py)
-  * Omnidirectional camera module
-* [Equidistant fish-eye camera](./python_camera_library/fisheye_camera/equidistant.py)
-  * Equidistant fish-eye camera
-* [Equisolid fish-eye camera](./python_camera_library/fisheye_camera/equisolid.py)
-  * Equisolid fish-eye camera
-* [Homography](./python_camera_library/homography.py)
-  * Homography module that contains, for example, the DLT-algorithm (Direct Linear Transformation) for estimating homographies
+---
 
-## 1.4 Examples
-* [KITTI example](./kitti_example.py)
-  * Shows how to change vantage point between different sensors
-* [Stereo camera example](./stereo_camera_example.py)
-  * Shows how a depth map can be converted into a point cloud
-* [Omnidirectional camera example](./omnidirectional_example.py)
-  * Omnidirectional camera remapping into a pin-hole camera
-* [Homography example](./homography_example.py)
-  * The homography example shows how to calculate a homography between an object defined in the object coordinates and image of that object seen in the image plane
-* [Fisheye camera models](./documentation/fisheye_camera_models.ipynb)
-  * A Jupyter notebook that demonstrates how both the equidistant- and equisolid fish-eye cameras work
+## 3. Installation
 
-Steps before running the examples:
-* After cloning the repo, pull the test data (LFS) using `git pull` or `git lfs pull`.
-  * Take a look [here](https://docs.github.com/en/repositories/working-with-files/managing-large-files/installing-git-large-file-storage) regarding how to install Git LFS.
-* Create a Conda virtual environment as per these [instructions](./conda_environments/README.md)
+Requires **Python 3.13 or newer**. Install the package in editable mode:
 
-### 1.4.1 KITTI Example
-
-The KITTI example demonstrates how lidar generated point clouds can be transformed to different coordinate frames. Outputs PLY files that can be viewed, for example, using [CloudCompare](https://www.danielgm.net/cc/) or [MeshLab](https://www.meshlab.net/).
-
-```python
-python ./kitti_example.py
+```bash
+pip install -e .
 ```
 
-Above code generates the following PLY files:
+For development, testing, and linting tools:
 
-* 3d_cam0.ply
-* 3d_cam2.ply
-* 3d_lidar.ply
-* 3d_proj_cam2.ply
-
-### 1.4.2 Stereo Camera Example
-
-The stereo camera example demonstrates how a X- and Y-coordinates can be generated based on a depth map (Z-coordinate). Outputs a PLY file that can be viewed, for example, using [CloudCompare](https://www.danielgm.net/cc/) or [MeshLab](https://www.meshlab.net/).
-
-```python
-python ./stereo_camera_example.py
+```bash
+pip install -e ".[dev]"
 ```
 
-Above code generates the following PLY file:
+---
 
-* stereo_camera.ply
+## 4. Running Tests, Linting & Type Checking
 
-### 1.4.3 Omnidirectional Camera Example
+With the package installed in editable mode (`pip install -e ".[dev]"`), `pyproject.toml` configures paths and tool settings automatically.
 
-The fish-eye camera example shows images captured using a camera with "fish-eye" lenses, described using the [omnidirectional camera model](http://rpg.ifi.uzh.ch/docs/IROS06_scaramuzza.pdf), can be re-mapped into a pin-hole camera image.
+Run unit tests with `pytest`:
 
-```python
-python ./fisheye_example.py
+```bash
+pytest -v
 ```
 
-### 1.4.4 Homography Example
+Run static type checking with `mypy`:
 
-The homography example shows how to calculate a homography between an object defined in the object coordinates and image of that object seen in the image plane. Extracts R (rotation matrix) and t (translation vector)
-from the calculated homography.
-
-```python
-python ./homography_example.py
+```bash
+mypy
 ```
 
-## 1.5 Test Data
+Run formatting, linting (`ruff`), type checking (`mypy`), and NumPy docstring validation (`numpydoc`) across all files via `pre-commit`:
 
-The directory `./test_data` contains test 3D point clouds and images. The KITTI data is from the [KITTI Vision Benchmark](http://www.cvlibs.net/datasets/kitti/) [raw dataset](http://www.cvlibs.net/datasets/kitti/raw_data.php). The fish-eye camera data is from the [OCamCalib Toolbox](https://sites.google.com/site/scarabotix/ocamcalib-toolbox/ocamcalib-toolbox-download-page) (University of Zurich).
-
-For convenience, I have provided some data from one of the raw KITTI datasets, and a test image from the OCamCalib Toolbox. The stereo camera data contains a pair of rectified stereo camera images, along with the rectified camera parameters,
-and a depth map. **The test data needs to be pulled using `git pull` or `git lfs pull`**.
-
-KITTI lidar                     |  Stereo camera 3D-reconstruction
-:--------------------------------:|:-------------------------:
-![](./test_data/kitti_lidar.png)  |  ![](./test_data/stereo_camera_3d.png)
-
-
-If you use any data from the KITTI raw dataset, please cite the following.
-
-```
-{
-  @ARTICLE{Geiger2013IJRR,
-  author = {Andreas Geiger and Philip Lenz and Christoph Stiller and Raquel Urtasun},
-  title = {Vision meets Robotics: The KITTI Dataset},
-  journal = {International Journal of Robotics Research (IJRR)},
-  year = {2013}
-}
+```bash
+pre-commit run --all-files
 ```
 
-If you use the omnidirectional camera data, please cite the following.
+---
 
-```
-{
-  @ARTICLE{Scaramuzza2006ICVS,
-  author = {Scaramuzza, D., Martinelli, A., Siegwart, R.},
-  title = {A Flexible Technique for Accurate Omnidirectional Camera Calibration and Structure from Motion},
-  journal = {Proceedings of IEEE International Conference of Vision Systems (ICVS'06), New York, January 5-7, 2006},
-  year = {2006}
-}
-```
+## 5. Examples
 
+Example scripts are available in the [`examples/`](examples/) directory:
+
+- **Homography:** `python examples/homography_example.py`
+- **Fisheye / Omnidirectional:** `python examples/omnidirectional_example.py`
+- **Stereo Camera & Open3D Point Cloud Export:** `python examples/stereo_camera_example.py`
+- **KITTI Dataset LiDAR & Camera Projection:** `python examples/kitti_example.py`
+
+---
+
+## 6. Documentation
+
+Check out the Jupyter notebooks in the [`documentation/`](documentation/) directory for in-depth mathematical derivations and visual explanations:
+- `documentation/pinhole_projection.ipynb`
+- `documentation/fisheye_camera_models.ipynb`
+- `documentation/camera_pose_to_homography.ipynb`
+- `documentation/visualize_coordinate_systems.ipynb`
+
+---
+
+## 7. License
+
+Distributed under the **BSD 3-Clause License**. See [`LICENSE`](LICENSE) for more details.
