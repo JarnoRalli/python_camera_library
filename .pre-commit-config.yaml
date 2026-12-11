@@ -1,27 +1,40 @@
 repos:
-#  - repo: local
-#    hooks:
-#      - id: jupyter-nb-clear-output
-#        name: jupyter-nb-clear-output
-#        files: \.ipynb$
-#        stages: [commit]
-#        language: system
-#        entry: jupyter nbconvert --ClearOutputPreprocessor.enabled=True --inplace
-
-  - repo: https://github.com/ambv/black
-    rev: 22.12.0
-    hooks:
-      - id: black
-        language_version: python3
-        files: \.py$
-
-  - repo: https://github.com/pycqa/flake8
-    rev: 6.0.0
-    hooks:
-      - id: flake8
-        files: \.py$
-
+  # General file hygiene
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.4.0
+    rev: v5.0.0
     hooks:
       - id: trailing-whitespace
+      - id: end-of-file-fixer
+
+  # Fast, unified Python linter and formatter (enforces Ruff + NumPy docstring rules)
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  # Static type checking (enforces concrete NDArray[...] dtypes via pyproject.toml)
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v2.4.1
+    hooks:
+      - id: mypy
+        additional_dependencies:
+          - numpy>=2.1.0
+
+  # NumPy docstring validation using your active Conda environment
+  - repo: local
+    hooks:
+      - id: numpydoc-validation
+        name: numpydoc-validation
+        entry: python -m numpydoc.hooks.validate_docstrings
+        language: system
+        types: [python]
+        exclude: ^(tests/|examples/)
+
+  # Secret scanner to detect API keys, passwords, and tokens before commit
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.0
+    hooks:
+      - id: gitleaks
+        stages: [pre-commit]

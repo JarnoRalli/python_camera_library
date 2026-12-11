@@ -16,17 +16,19 @@ import cv2
 from python_camera_library import rectilinear_camera
 from python_camera_library import utils
 import numpy as np
+from numpy.typing import NDArray
 import open3d as o3d
+from pathlib import Path
 
 
 # Source: https://github.com/utiasSTARS/pykitti/blob/master/pykitti/utils.py
-def load_velo_scan(file):
+def load_velo_scan(file: str | Path) -> NDArray[np.float32]:
     """Load and parse a velodyne binary file."""
     scan = np.fromfile(file, dtype=np.float32)
     return scan.reshape((-1, 4))
 
 
-def readConfFile(fileName):
+def readConfFile(fileName: str | Path) -> dict[str, str]:
     """Reads a Kitti camera/velodyne configuration file.
 
     Name of the parameter and the data is separated by ':', i.e 'T: 0.0 0.0 0.0'.
@@ -54,7 +56,9 @@ def readConfFile(fileName):
         raise
 
 
-def extractMatrix(input_str, matrix_shape=None):
+def extractMatrix(
+    input_str: str, matrix_shape: tuple[int, ...] | tuple[int, int] | None = None
+) -> NDArray[np.float64]:
     """Convert a str into a matrix/vector.
 
     Parameters
@@ -73,12 +77,12 @@ def extractMatrix(input_str, matrix_shape=None):
 
     try:
         if matrix_shape is None:
-            output = np.fromstring(input_str, dtype=float, sep=" ").tolist()
+            output = np.fromstring(input_str, dtype=float, sep=" ")
         else:
             output = np.fromstring(input_str, dtype=float, sep=" ").reshape(
                 matrix_shape
             )
-        return output
+        return output.astype(np.float64)
     except Exception as e:
         print(f"extractMatrix function raised an exception: {e}")
         raise
@@ -88,22 +92,31 @@ def extractMatrix(input_str, matrix_shape=None):
 # Test program
 # --------------
 
+from pathlib import Path
+
+# Base path for test_data relative to repository root
+DATA_DIR = Path(__file__).resolve().parent.parent / "test_data"
+
 # Read configuration files
 cam_conf = readConfFile(
-    "./test_data/kitti/2011_09_26_calib/2011_09_26/calib_cam_to_cam.txt"
+    DATA_DIR / "kitti/2011_09_26_calib/2011_09_26/calib_cam_to_cam.txt"
 )
 lidar_conf = readConfFile(
-    "./test_data/kitti/2011_09_26_calib/2011_09_26/calib_velo_to_cam.txt"
+    DATA_DIR / "kitti/2011_09_26_calib/2011_09_26/calib_velo_to_cam.txt"
 )
 
 lidar_data = np.transpose(
     load_velo_scan(
-        "./test_data/kitti/2011_09_26_drive_0001_sync/2011_09_26/2011_09_26_drive_0001_sync/velodyne_points/data/0000000000.bin"
-    )[:, :3]
+        DATA_DIR
+        / "kitti/2011_09_26_drive_0001_sync/2011_09_26/2011_09_26_drive_0001_sync/velodyne_points/data/0000000000.bin"
+    )[:, :3].astype(np.float64)
 )
 image_data = np.array(
     cv2.imread(
-        "./test_data/kitti/2011_09_26_drive_0001_sync/2011_09_26/2011_09_26_drive_0001_sync/image_02/data/0000000000.png"
+        str(
+            DATA_DIR
+            / "kitti/2011_09_26_drive_0001_sync/2011_09_26/2011_09_26_drive_0001_sync/image_02/data/0000000000.png"
+        )
     )
 )
 
@@ -122,8 +135,8 @@ Trans_cam0Tocam2 = utils.concatenateRt(Rcam0Tocam2, Tcam0Tocam2)
 Pcam2 = extractMatrix(cam_conf["P_rect_02"], (3, 4))
 Kcam2 = extractMatrix(cam_conf["K_02"], (3, 3))
 Rcam2rect = extractMatrix(cam_conf["R_rect_02"], (3, 3))
-im_size_rcam2 = extractMatrix(cam_conf["S_rect_02"])
-im_size_rcam2.reverse()
+im_size_rcam2 = tuple(int(x) for x in extractMatrix(cam_conf["S_rect_02"]))
+im_size_rcam2_tuple = (im_size_rcam2[1], im_size_rcam2[0])  # (rows, cols)
 
 # Extract K-matrix from the projection matrix P = K[R | t]
 Kcam2rect = np.matmul(Pcam2[:3, :3], Rcam2rect.transpose())
@@ -138,30 +151,31 @@ lidar_data_cam2 = utils.transform(Trans_cam0Tocam2, lidar_data_cam0)
 
 # Project lidar points into rectified camera 2
 cam2_lidar, uv, RGB_lidar, depth_map = rectilinear_camera.forwardprojectP(
-    lidar_data_cam2, Pcam2, im_size_rcam2, image_data
+    lidar_data_cam2, Pcam2, im_size_rcam2_tuple, image_data
 )
 
 # Write original lidar points into ply-file
 pcd = o3d.geometry.PointCloud()
 pcd.points = o3d.utility.Vector3dVector(lidar_data.transpose())
 print("Writing file: 3d_lidar.ply")
-o3d.io.write_point_cloud("3d_lidar.ply", pcd)
+o3d.io.write_point_cloud(Path("3d_lidar.ply"), pcd)
 
 # Write lidar points in cam0 coordinate frame points into ply-file
 pcd = o3d.geometry.PointCloud()
 pcd.points = o3d.utility.Vector3dVector(lidar_data_cam0.transpose())
 print("Writing file: 3d_cam0.ply")
-o3d.io.write_point_cloud("3d_cam0.ply", pcd)
+o3d.io.write_point_cloud(Path("3d_cam0.ply"), pcd)
 
 # Write lidar points in cam2 coordinate frame points into ply-file
 pcd = o3d.geometry.PointCloud()
 pcd.points = o3d.utility.Vector3dVector(lidar_data_cam2.transpose())
 print("Writing file: 3d_cam2.ply")
-o3d.io.write_point_cloud("3d_cam2.ply", pcd)
+o3d.io.write_point_cloud(Path("3d_cam2.ply"), pcd)
 
 # Write "filtered" points into ply-file
 pcd = o3d.geometry.PointCloud()
 pcd.points = o3d.utility.Vector3dVector(cam2_lidar.transpose())
+assert RGB_lidar is not None
 pcd.colors = o3d.utility.Vector3dVector(RGB_lidar / 255)
 print("Writing file: 3d_proj_cam2.ply")
-o3d.io.write_point_cloud("3d_proj_cam2.ply", pcd)
+o3d.io.write_point_cloud(Path("3d_proj_cam2.ply"), pcd)

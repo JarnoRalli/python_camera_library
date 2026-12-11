@@ -41,7 +41,7 @@ t = np.array([1, 2, 10]).reshape(3, 1)
 points3D_cam = R @ points3D_obj + t
 
 # Project object coordinates (transformed) to the camera plane
-(pts3D, uv, depth) = cam.forwardprojectK(points3D_cam, K, (6000, 6000))
+pts3D, uv, _, depth = cam.forwardprojectK(points3D_cam, K, (6000, 6000))
 
 # Calculate homography such that uv = H * points3D.
 # First make the coordinates homogeneous

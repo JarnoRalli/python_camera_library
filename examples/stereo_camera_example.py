@@ -18,9 +18,19 @@ import open3d as o3d
 from pathlib import Path
 import sys
 import os
+import numpy as np
+from numpy.typing import NDArray
 
 
-def read_camera_configuration(file_name: str):
+def read_camera_configuration(
+    file_name: str,
+) -> tuple[
+    NDArray[np.float64],
+    NDArray[np.float64],
+    NDArray[np.float64],
+    NDArray[np.float64],
+    tuple[int, int],
+]:
     """Reads a camera configuration file.
 
     Parameters
@@ -55,6 +65,7 @@ def read_camera_configuration(file_name: str):
 # Test program
 # --------------
 os.environ["OPENCV_IO_ENABLE_OPENEXR"] = "1"
+DATA_DIR = Path(__file__).resolve().parent.parent / "test_data"
 
 # Read right camera (rectified) parameters from a file
 (
@@ -63,29 +74,38 @@ os.environ["OPENCV_IO_ENABLE_OPENEXR"] = "1"
     R_primary,
     t_primary,
     img_res_primary,
-) = read_camera_configuration("./test_data/stereo_camera/primary_camera_rectified.json")
+) = read_camera_configuration(
+    str(DATA_DIR / "stereo_camera/primary_camera_rectified.json")
+)
 
 # Read the depth map (i.e. Z-axis) from an OpenEXR file
 Z = cv2.imread(
-    "./test_data/stereo_camera/depthMap.exr", cv2.IMREAD_ANYCOLOR | cv2.IMREAD_ANYDEPTH
+    str(DATA_DIR / "stereo_camera/depthMap.exr"),
+    cv2.IMREAD_ANYCOLOR | cv2.IMREAD_ANYDEPTH,
 )
 if Z is None:
     print(
-        "Did not load the file './test_data/stereo_camera/depthMap.exr' properly, did you do: git lfs pull?"
+        f"Did not load the file '{DATA_DIR / 'stereo_camera/depthMap.exr'}' properly."
     )
+    sys.exit(1)
 
 # Read the primary camera image (rectified)
-left_rectified = cv2.imread("./test_data/stereo_camera/primary_image_rectified.png")
+left_rectified = cv2.imread(
+    str(DATA_DIR / "stereo_camera/primary_image_rectified.png")
+)
+if left_rectified is None:
+    sys.exit(1)
 
 # Obtain X- and Y-coordinates based on the depth map
-XYZ, uv, RGB = rectilinear_camera.depthMapTo3D(Z, K_primary, left_rectified)
+XYZ, uv, RGB = rectilinear_camera.depthMapTo3D(Z.astype(np.float64), K_primary, left_rectified)[:3]
+assert RGB is not None
 
 # Write the XYZ points, with color information, into a ply-file
 pcd = o3d.geometry.PointCloud()
 pcd.points = o3d.utility.Vector3dVector(XYZ.transpose())
 pcd.colors = o3d.utility.Vector3dVector((RGB / 255).transpose())
 print("Writing file: stereo_camera.ply")
-o3d.io.write_point_cloud("stereo_camera.ply", pcd)
+o3d.io.write_point_cloud(Path("stereo_camera.ply"), pcd)
 
 # Show the point cloud for the user
 print("Visualizing the point cloud")

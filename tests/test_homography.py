@@ -1,7 +1,8 @@
-def test_homography_import():
+def test_homography_import() -> None:
     import numpy as np
-    from python_camera_library import rectilinear_camera as cam
+
     from python_camera_library import homography as homog
+    from python_camera_library import rectilinear_camera as cam
     from python_camera_library import utils
 
     # Camera intrinsic matrix
@@ -19,7 +20,7 @@ def test_homography_import():
     points3D_cam = R @ points3D_obj + t
 
     # Project object coordinates (transformed) to the camera plane
-    (pts3D, uv, depth) = cam.forwardprojectK(points3D_cam, K, (6000, 6000))
+    pts3D, uv, _, depth = cam.forwardprojectK(points3D_cam, K, (6000, 6000))
 
     # Calculate homography such that uv = H * points3D.
     # First make the coordinates homogeneous

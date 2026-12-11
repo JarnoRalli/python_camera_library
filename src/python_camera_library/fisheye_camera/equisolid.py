@@ -1,3 +1,5 @@
+"""Equisolid fisheye camera projection and image mapping functions."""
+
 __author__ = "Jarno Ralli"
 __copyright__ = "Copyright, 2024, Jarno Ralli"
 __license__ = "3-Clause BSD License"
@@ -12,14 +14,15 @@ __status__ = "Development"
 # OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-import numpy as np
 import math
+
 import cv2 as cv2
-from typing import Tuple, Union
+import numpy as np
+from numpy.typing import NDArray
 
 
 def r_to_rd(focal_length: float, r: float) -> float:
-    """Projects a location r, defined in a rectilinear camera, to a location rd defined in a equidistant camera.
+    """Projects a location r, defined in a rectilinear camera, to a location rd defined in a equisolid camera.
 
     Parameters
     ----------
@@ -33,12 +36,13 @@ def r_to_rd(focal_length: float, r: float) -> float:
     float
         r projected to equidistant camera
     """
+    theta = math.atan(r / focal_length)
 
-    return math.atan(r / focal_length) * focal_length
+    return math.sin(theta / 2.0) * 2 * focal_length
 
 
 def rd_to_r(focal_length: float, rd: float) -> float:
-    """Projects a location rp, defined in an equidistant camera, to a location r defined in a rectilinear camera.
+    """Projects a location rp, defined in an equisolid camera, to a location r defined in a rectilinear camera.
 
     Parameters
     ----------
@@ -52,18 +56,15 @@ def rd_to_r(focal_length: float, rd: float) -> float:
     float
         rp projected to rectilinear camera
     """
+    return math.tan(2.0 * math.asin(rd / (2.0 * focal_length))) * focal_length
 
-    return math.tan(rd / focal_length) * focal_length
 
-
-def points_to_equidistant(
-    points: np.ndarray, image_size: Tuple, focal_length: float
-) -> np.ndarray:
-    """Converts points, defined in rectilinear image, to points in an equidistant camera.
+def points_to_equisolid(points: NDArray[np.float64], image_size: tuple[int, ...], focal_length: float) -> NDArray[np.float64]:
+    """Convert points, defined in rectilinear image, to points in an equisolid camera.
 
     Parameters
     ----------
-    points : np.ndarray
+    points : NDArray
         Points [x y]^t defined in a rectilinear camera (pixels)
     image_size : Tuple
         Image size (height, width)
@@ -72,10 +73,9 @@ def points_to_equidistant(
 
     Returns
     -------
-    np.ndarray
-        Points projected to an equidistant camera (pixels)
+    NDArray
+        Points projected to an equisolid camera (pixels)
     """
-
     height, width = image_size[:2]
 
     # Convert points to unit camera
@@ -87,7 +87,8 @@ def points_to_equidistant(
     phi = np.arctan2(points_unit[1, :], points_unit[0, :])
 
     r = np.sqrt(np.square(points_unit[0, :]) + np.square(points_unit[1, :]))
-    rd = np.arctan(r)
+    theta = np.arctan(r)
+    rd = np.sin(theta / 2.0) * 2
 
     # Unit camera coordinates
     u_unit = rd * np.cos(phi)
@@ -97,32 +98,34 @@ def points_to_equidistant(
     u = u_unit * focal_length + width / 2.0
     v = v_unit * focal_length + height / 2.0
 
-    return np.vstack((u, v))
+    return np.vstack((u, v)).astype(np.float64)
 
 
-def rectilinear_image_to_equidistant(
-    image: np.ndarray, focal_length: float, scale: bool = False
-) -> Union[np.ndarray, Tuple[np.ndarray, float]]:
-    """Converts an image captured with rectilinear camera to equidistant camera image. If 'scale' is True, then
+def rectilinear_image_to_equisolid(
+    image: NDArray[np.uint8] | None, focal_length: float, scale: bool = False
+) -> NDArray[np.uint8] | tuple[NDArray[np.uint8], float]:
+    """Convert an image captured with rectilinear camera to equidistant angle camera image.
+
+    If 'scale' is True, then
     a scaling factor is calculated so that the resulting image either covers the height, or the width, of the original
     image. The smallest scaling factor out of the two (height- and width wise) is chosen.
 
     Parameters
     ----------
-    image : np.ndarray
+    image : NDArray
         Rectilinear (pinhole) camera image
     focal_length : float
         Focal length
-    scale : bool
-        Scale the resulting image so that it is the same height or width than the original image (default: False)
 
     Returns
     -------
-    np.ndarray
-        Equidistant camera image
+    NDArray
+        Equisolid angle camera image
     float, optional
         The scaling factor to scale the image. This value is only returned if 'scale' is True
     """
+    if image is None:
+        raise ValueError("image cannot be None")
 
     rows, cols = image.shape[0:2]
 
@@ -136,18 +139,12 @@ def rectilinear_image_to_equidistant(
     if scale:
         # Calculate the scaling factor, in both horizontal and vertical directions, so that the resulting image
         # would have either the same height or width than the original image.
-        point_vertical = np.array([cols / 2, 0]).reshape(2, 1)
-        point_horizontal = np.array([0, rows / 2]).reshape(2, 1)
-        point_vertical_equidistant = points_to_equidistant(
-            points=point_vertical, image_size=(rows, cols), focal_length=focal_length
-        )
-        point_horizontal_equidistant = points_to_equidistant(
-            points=point_horizontal, image_size=(rows, cols), focal_length=focal_length
-        )
+        point_vertical = np.array([cols / 2, 0], dtype=np.float64).reshape(2, 1)
+        point_horizontal = np.array([0, rows / 2], dtype=np.float64).reshape(2, 1)
+        point_vertical_equidistant = points_to_equisolid(points=point_vertical, image_size=(rows, cols), focal_length=focal_length)
+        point_horizontal_equidistant = points_to_equisolid(points=point_horizontal, image_size=(rows, cols), focal_length=focal_length)
         vertical_scaling = (rows / 2.0) / (rows / 2.0 - point_vertical_equidistant[1])
-        horizontal_scaling = (cols / 2.0) / (
-            cols / 2.0 - point_horizontal_equidistant[0]
-        )
+        horizontal_scaling = (cols / 2.0) / (cols / 2.0 - point_horizontal_equidistant[0])
         scaling_factor = np.min([vertical_scaling, horizontal_scaling])
 
     # Unit camera coordinates
@@ -155,52 +152,53 @@ def rectilinear_image_to_equidistant(
     v_unit_sp = (v - rows / 2.0) / focal_length
 
     # Radial distance in the unit camera
-    # TODO: divide here to zoom in
     r_d = np.sqrt(np.square(u_unit_sp) + np.square(v_unit_sp)) / scaling_factor
+    r_d[r_d > (math.pi / 2.0) - 0.1] = np.nan
+    theta = np.arcsin(r_d / 2.0) * 2.0
 
     # Azimuth angle of the incoming ray of light
     phi = np.arctan2(v_unit_sp, u_unit_sp)
 
-    # Radial distance in the equidistant camera
-    r = np.tan(r_d)
-    r[r_d > (math.pi / 2.0)] = np.NAN
+    # Radial distance in the equisolid camera
+    r = np.tan(theta)
 
     # Unit camera coordinates
     u_unit = r * np.cos(phi)
     v_unit = r * np.sin(phi)
 
     # Image (pixel) coordinates
-    u = u_unit * focal_length + cols / 2.0
-    v = v_unit * focal_length + rows / 2.0
+    u = (u_unit * focal_length + cols / 2.0).astype(np.float32)
+    v = (v_unit * focal_length + rows / 2.0).astype(np.float32)
 
-    equidistant_image = cv2.remap(image, u, v, cv2.INTER_LINEAR)
+    equisolid_image = cv2.remap(image, u, v, cv2.INTER_LINEAR)
 
     if scale:
-        return equidistant_image, scaling_factor
+        res: tuple[NDArray[np.uint8], float] = (equisolid_image.astype(np.uint8), scaling_factor)
+        return res
     else:
-        return equidistant_image
+        return np.asarray(equisolid_image, dtype=np.uint8).astype(np.uint8)
 
 
-def equidistant_image_to_rectilinear(
-    image: np.ndarray, focal_length: float, scaling_factor: float = 1.0
-) -> np.ndarray:
-    """Converts an image captured with an equidistant camera to rectilinear camera image.
+def equisolid_image_to_rectilinear(image: NDArray[np.uint8], focal_length: float, scaling_factor: float = 1.0) -> NDArray[np.uint8]:
+    """Convert an image captured with an equisolid angle camera to rectilinear camera image.
 
     Parameters
     ----------
-    image : np.ndarray
-        Equidistant camera image
+    image : NDArray
+        Equisolid angle camera image
     focal_length : float
         Focal length
     scaling_factor : float
         A scaling factor used to up- or downscale the projected image. This should be set to the same
-        value as what is obtained from the rectilinear_image_to_equidistant function.
+        value as what is obtained from the rectilinear_image_to_equisolid function.
 
     Returns
     -------
-    np.ndarray
+    NDArray
         Rectilinear image
     """
+    if image is None:
+        raise ValueError("image cannot be None")
 
     rows, cols = image.shape[0:2]
 
@@ -216,22 +214,23 @@ def equidistant_image_to_rectilinear(
 
     # Radial distance in the unit camera
     r = np.sqrt(np.square(u_unit_rect) + np.square(v_unit_rect))
+    theta = np.arctan(r)
 
     # Azimuth angle of the incoming ray of light
     phi = np.arctan2(v_unit_rect, u_unit_rect)
 
     # Corrected radial distance in the hemispherical camera
-    # TODO: if you divided earlier, multiply with same factor here
-    r_d = np.arctan(r) * scaling_factor
+    r_d = np.sin(theta / 2.0) * 2.0 * scaling_factor
 
     # Unit camera coordinates
     u_unit = r_d * np.cos(phi)
     v_unit = r_d * np.sin(phi)
 
     # Image (pixel) coordinates
-    u = u_unit * focal_length + cols / 2.0
-    v = v_unit * focal_length + rows / 2.0
+    u = (u_unit * focal_length + cols / 2.0).astype(np.float32)
+    v = (v_unit * focal_length + rows / 2.0).astype(np.float32)
 
     rectilinear_image = cv2.remap(image, u, v, cv2.INTER_LINEAR)
 
-    return rectilinear_image
+    res_arr: NDArray[np.uint8] = np.asarray(rectilinear_image, dtype=np.uint8)
+    return res_arr
